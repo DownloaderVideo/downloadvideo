@@ -1,0 +1,21 @@
+# Blueprint do Render: cria a API a partir da pasta backend/ deste repositório.
+services:
+  - type: web
+    name: downloadvideo-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://SEU-USUARIO.github.io
+      - key: ENABLED_PLATFORMS
+        value: youtube,facebook,instagram,twitch
+      - key: MAX_DURATION_MIN
+        value: "30"
+      - key: MAX_FILESIZE_MB
+        value: "500"
+      - key: RATE_LIMIT_PER_HOUR
+        value: "15"

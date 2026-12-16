@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2377b5">
+<title>DownloadVideo — salvar vídeos autorizados</title>
+<meta name="description" content="Cole o link de um vídeo público que você tem autorização para salvar e escolha MP4 ou MP3.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#conteudo">Pular para a ferramenta</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">▶</span>DownloadVideo</a>
+    <nav class="header-nav" aria-label="Navegação"><a href="#como-funciona">Como funciona</a><a href="#termos">Termos</a></nav>
+  </div>
+</header>
+<main id="conteudo">
+  <section class="hero">
+    <p class="eyebrow">Conteúdo público e autorizado</p>
+    <h1>Salve vídeos com simplicidade</h1>
+    <p class="hero-copy">Cole o link, confira as opções e baixe em MP4 ou MP3.</p>
+  </section>
+
+  <div class="tool-panel">
+    <section class="download-panel" aria-label="Baixar vídeo">
+      <p class="wake-note" id="wake-note" hidden>O servidor está iniciando — isso pode levar até um minuto na primeira consulta. Não feche a página.</p>
+      <label class="field-label" for="source-url">Link do vídeo</label>
+      <div class="url-row">
+        <input id="source-url" type="url" inputmode="url" autocomplete="url" placeholder="Cole o link do vídeo aqui" aria-describedby="url-status">
+        <button class="button button-primary" id="check-link" type="button">Verificar link</button>
+      </div>
+      <p class="status" id="url-status" aria-live="polite"></p>
+      <div id="media-options" hidden>
+        <div class="content-summary">
+          <img id="content-thumb" alt="" hidden referrerpolicy="no-referrer">
+          <div class="summary-text"><span class="summary-label">Conteúdo</span><strong id="content-title">Vídeo</strong><span id="platform-name"></span></div>
+        </div>
+        <div class="choice-grid">
+          <div><label class="field-label" for="media-type">Formato</label><select id="media-type"><option value="MP4">Vídeo MP4</option><option value="MP3">Áudio MP3</option></select></div>
+          <div id="quality-wrap"><label class="field-label" for="quality">Qualidade</label><select id="quality" disabled><option>Carregando…</option></select></div>
+        </div>
+        <button class="button button-primary full-button" id="start-download" type="button" disabled>Baixar para este dispositivo <span aria-hidden="true">↓</span></button>
+        <section id="download-progress" class="progress-panel" aria-label="Progresso do download" hidden>
+          <div class="progress-heading"><strong>Progresso</strong><span id="download-progress-percent">0%</span></div>
+          <progress id="download-progress-bar" max="100" value="0" aria-label="Progresso da preparação do arquivo" aria-valuenow="0">0%</progress>
+          <p id="download-progress-text" class="progress-caption" aria-live="polite"></p>
+        </section>
+      </div>
+      <p class="status" id="download-status" role="status" aria-live="polite"></p>
+    </section>
+    <ul class="platform-list" id="platform-list" aria-label="Plataformas compatíveis"></ul>
+  </div>
+
+  <section class="steps" id="como-funciona" aria-label="Como funciona">
+    <article class="step-card"><span class="step-num">1</span><h2>Cole o link</h2><p>Use o endereço de um conteúdo público que você pode salvar.</p></article>
+    <article class="step-card"><span class="step-num">2</span><h2>Escolha o formato</h2><p>Vídeo MP4 na resolução disponível ou apenas o áudio em MP3.</p></article>
+    <article class="step-card"><span class="step-num">3</span><h2>Salve no dispositivo</h2><p>O arquivo é preparado no servidor e enviado ao seu navegador.</p></article>
+  </section>
+  <p class="legal-note">Use apenas conteúdo próprio ou para o qual você tenha autorização, respeitando os direitos autorais e os termos de cada plataforma. Não pedimos senhas nem cookies; conteúdos privados, ao vivo ou restritos não são suportados. Limite de duração e de downloads por hora.</p>
+<section class="info-grid" id="termos" aria-label="Termos e privacidade">
+  <article>
+    <h2>Termos de uso</h2>
+    <p>Use a ferramenta somente com conteúdo próprio, autorizado pelo autor, em domínio público ou com licença que permita a cópia. Você é responsável por respeitar os direitos autorais e os termos da plataforma de origem. É proibido tentar acessar conteúdo privado, pago ou restrito, ou automatizar requisições. O serviço tem limites de uso e é oferecido sem garantia de disponibilidade.</p>
+  </article>
+  <article>
+    <h2>Privacidade</h2>
+    <p>O link que você cola é enviado ao servidor apenas para consultar formatos e preparar o arquivo. Não pedimos cadastro, senhas nem cookies de outras plataformas. Os arquivos ficam no servidor só até a entrega, e são apagados em no máximo 30 minutos. O endereço IP é usado temporariamente para limitar abusos.</p>
+  </article>
+</section>
+</main>
+<footer class="site-footer">
+  <p class="footer-legal"><span>© DownloadVideo</span><a href="#termos">Termos e privacidade</a><a href="#como-funciona">Como funciona</a></p>
+</footer>
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

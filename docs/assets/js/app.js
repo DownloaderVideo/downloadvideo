@@ -17,6 +17,12 @@ const progressPercent = $('#download-progress-percent');
 const progressText = $('#download-progress-text');
 const wakeNote = $('#wake-note');
 const thumb = $('#content-thumb');
+const clipOn = $('#clip-on');
+const clipNote = $('#clip-note');
+const clipFields = $('#clip-fields');
+const clipStart = $('#clip-start');
+const clipEnd = $('#clip-end');
+const clipHint = $('#clip-hint');
 let current = null;
 
 // Lista de plataformas e servidor acordando já ao abrir a página.
@@ -80,6 +86,75 @@ function formatDuration(seconds) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
 }
 
+/** Converte "1:02:03", "62:03", "45" ou "1h2m3s" em segundos (NaN se inválido). */
+function parseTime(text) {
+  const t = String(text || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!t) return NaN;
+  const hms = t.match(/^(?:(\d+)h)?(?:(\d+)m(?:in)?)?(?:(\d+)s)?$/);
+  if (hms && /[hms]/.test(t)) return (+(hms[1] || 0)) * 3600 + (+(hms[2] || 0)) * 60 + (+(hms[3] || 0));
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return NaN;
+  const parts = t.split(':').map(Number);
+  if (parts.slice(1).some((n) => n > 59)) return NaN;
+  return parts.reduce((acc, n) => acc * 60 + n, 0);
+}
+
+function clock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function setupClip(data) {
+  const duration = Number(data.duration) || 0;
+  const maxMin = Number(data.max_clip_min) || 30;
+  current.maxClip = maxMin * 60;
+  clipStart.value = '0:00:00';
+  clipEnd.value = clock(duration ? Math.min(duration, current.maxClip) : current.maxClip);
+  clipEnd.placeholder = clipEnd.value;
+  if (data.needs_clip) {
+    clipOn.checked = true;
+    clipOn.disabled = true;
+    clipNote.hidden = false;
+    clipNote.innerHTML = `Este vídeo tem <strong>${formatDuration(duration)}</strong>. No site você baixa trechos de até ${maxMin} minutos. `
+      + 'Para o vídeo inteiro, use o app gratuito: <a href="downloads/DownloadVideo.apk" download>Android</a> ou '
+      + '<a href="downloads/DownloadVideo-Setup.exe" download>Windows</a>.';
+  } else {
+    clipOn.checked = false;
+    clipOn.disabled = false;
+    clipNote.hidden = true;
+  }
+  syncClip();
+}
+
+/** Valida o trecho. Devolve {start, end} ou null quando inválido; undefined = vídeo inteiro. */
+function readClip() {
+  if (!current || !clipOn.checked) return undefined;
+  const duration = Number(current.duration) || Infinity;
+  const start = parseTime(clipStart.value);
+  const end = parseTime(clipEnd.value);
+  let error = '';
+  if (!Number.isFinite(start)) error = 'Início inválido. Use horas:minutos:segundos, ex.: 1:20:00.';
+  else if (!Number.isFinite(end)) error = 'Fim inválido. Use horas:minutos:segundos, ex.: 1:45:00.';
+  else if (start >= duration) error = `O início passa do fim do vídeo (${formatDuration(duration)}).`;
+  else if (end <= start) error = 'O fim precisa ser depois do início.';
+  else if (Math.min(end, duration) - start > current.maxClip) error = `O trecho pode ter no máximo ${current.maxClip / 60} minutos.`;
+  clipStart.setAttribute('aria-invalid', String(/Início|início/.test(error)));
+  clipEnd.setAttribute('aria-invalid', String(Boolean(error) && !/Início|início/.test(error)));
+  if (error) {
+    message(clipHint, error, true);
+    return null;
+  }
+  const realEnd = Math.min(end, duration);
+  message(clipHint, `Trecho de ${formatDuration(realEnd - start)}: de ${clock(start)} até ${clock(realEnd)}.`);
+  return { start, end: realEnd };
+}
+
+function syncClip() {
+  clipFields.hidden = !clipOn.checked;
+  clipHint.hidden = !clipOn.checked;
+  readClip();
+  syncType();
+}
+
 /** Mostra um aviso se a API demorar (servidor gratuito acordando). */
 function withWakeNotice(promise) {
   const timer = window.setTimeout(() => { wakeNote.hidden = false; }, 4000);
@@ -92,7 +167,8 @@ function withWakeNotice(promise) {
 function syncType() {
   const audio = typeSelect.value === 'MP3';
   qualityWrap.hidden = audio;
-  downloadButton.disabled = !current || (audio ? !current.has_audio || !current.ffmpeg : !qualitySelect.value);
+  const clipBad = readClip() === null;
+  downloadButton.disabled = !current || clipBad || (audio ? !current.has_audio || !current.ffmpeg : !qualitySelect.value);
 }
 
 async function inspectLink() {
@@ -141,7 +217,7 @@ async function inspectLink() {
     }
     qualitySelect.disabled = !qualitySelect.options.length;
     options.hidden = false;
-    syncType();
+    setupClip(data);
     message(urlStatus, 'Opções carregadas. Escolha o formato e a qualidade.');
     if (!data.ffmpeg) message(downloadStatus, 'O servidor não está com o FFmpeg disponível; a conversão pode falhar.', true);
   } catch (error) {
@@ -165,6 +241,9 @@ urlField.addEventListener('input', () => {
   message(urlStatus, 'Link alterado. Clique em Verificar link.');
 });
 typeSelect.addEventListener('change', syncType);
+clipOn.addEventListener('change', syncClip);
+clipStart.addEventListener('input', syncType);
+clipEnd.addEventListener('input', syncType);
 qualitySelect.addEventListener('change', syncType);
 
 downloadButton.addEventListener('click', async () => {
@@ -181,6 +260,9 @@ downloadButton.addEventListener('click', async () => {
       media_type: typeSelect.value,
       resolution: typeSelect.value === 'MP4' ? Number(qualitySelect.value) : null,
     };
+    const clip = readClip();
+    if (clip === null) throw new Error('Corrija o trecho antes de baixar.');
+    if (clip) Object.assign(payload, clip);
     const { blob, filename } = await requestDownload(payload, (percent, text) => setProgress(percent, text));
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement('a');

@@ -18,33 +18,33 @@
 </header>
 <main id="conteudo">
   <section class="hero">
-    <p class="eyebrow">Android, sem computador</p>
+    <p class="eyebrow">App para Android</p>
     <h1>DownloadVideo no seu celular</h1>
-    <p class="hero-copy">O app roda dentro do celular e baixa pela internet dele, com o seu próprio IP. Funciona com YouTube e Twitch.</p>
+    <p class="hero-copy">Baixe vídeos do YouTube, Twitch, Instagram e Facebook direto no celular, pela sua própria internet. Sem cadastro, sem computador.</p>
   </section>
-  <section class="steps" aria-label="Como instalar">
-    <article class="step-card"><span class="step-num">1</span><h2>Instale o Termux</h2><p>Baixe pelo F-Droid (f-droid.org) ou pela página de versões do Termux no GitHub. Não use a versão da Play Store, que está desatualizada.</p></article>
-    <article class="step-card"><span class="step-num">2</span><h2>Cole o comando</h2><p>Abra o Termux, cole o comando abaixo e toque em Enter. Quando o Android pedir acesso aos arquivos, toque em Permitir.</p></article>
-    <article class="step-card"><span class="step-num">3</span><h2>Abra o app</h2><p>Digite <strong>downloadvideo</strong> no Termux. O app abre no navegador; adicione à tela inicial pelo menu ⋮.</p></article>
-  </section>
+
   <div class="tool-panel">
-    <section class="download-panel" aria-label="Comando de instalação">
-      <p class="field-label">Comando de instalação (Termux)</p>
-      <pre class="cmd" id="cmd">pkg install -y curl &amp;&amp; curl -fsSL https://downloadervideo.github.io/downloadvideo/android/instalar.sh | bash</pre>
-      <button class="button button-primary full-button" id="copy" type="button">Copiar comando</button>
-      <p class="status" id="copy-status" aria-live="polite"></p>
-      <p class="fine-print">Os vídeos ficam em Download/DownloadVideo. Para atualizar o app depois, rode <strong>downloadvideo-atualizar</strong> no Termux. Use com vídeos seus ou autorizados.</p>
+    <section class="download-panel" aria-label="Baixar o aplicativo">
+      <a class="button button-primary full-button" href="../downloads/DownloadVideo.apk" download>Baixar o app (APK, 56 MB)</a>
+      <p class="fine-print">Android 7 ou mais novo. Celular muito antigo e o app não instala? Use a <a href="../downloads/DownloadVideo-32bits.apk" download>versão 32 bits</a>.</p>
     </section>
   </div>
+
+  <section class="steps" aria-label="Como instalar">
+    <article class="step-card"><span class="step-num">1</span><h2>Baixe o APK</h2><p>Toque no botão acima. Quando o download terminar, toque na notificação ou abra o arquivo <strong>DownloadVideo.apk</strong> na pasta Downloads.</p></article>
+    <article class="step-card"><span class="step-num">2</span><h2>Permita a instalação</h2><p>Se aparecer “instalação bloqueada”, toque em <strong>Configurações</strong> e ative <strong>Permitir desta fonte</strong>. Se o Play Protect avisar, toque em <strong>Mais detalhes → Instalar mesmo assim</strong>.</p></article>
+    <article class="step-card"><span class="step-num">3</span><h2>Baixe seus vídeos</h2><p>Abra o app e cole o link, ou, no YouTube, toque em <strong>Compartilhar → DownloadVideo</strong>. O vídeo vai para a galeria e para Download/DownloadVideo.</p></article>
+  </section>
+
+  <section class="app-why" aria-labelledby="faq-title">
+    <h3 id="faq-title">Perguntas rápidas</h3>
+    <p><strong>Por que não está na Play Store?</strong> A Google não aceita apps que baixam vídeos do YouTube, por isso a instalação é feita pelo arquivo APK.</p>
+    <p><strong>Por que o aviso de “app desconhecido”?</strong> É o aviso padrão do Android para qualquer app instalado fora da loja. O DownloadVideo não pede senha, conta nem acesso aos seus arquivos pessoais.</p>
+    <p><strong>A primeira abertura demorou.</strong> Na primeira vez o app prepara o motor de download, o que leva alguns segundos. Depois fica rápido.</p>
+    <p><strong>Deu erro de “verificação” no YouTube.</strong> Troque de rede (Wi-Fi ↔ dados móveis) ou espere um pouco. Tocar em <strong>Atualizar motor</strong>, no rodapé do app, também ajuda quando o YouTube muda algo.</p>
+    <p class="fine-print">Use com vídeos seus ou autorizados, respeitando os direitos autorais e os termos de cada plataforma.</p>
+  </section>
 </main>
 <footer class="site-footer"><p class="footer-legal"><span>© DownloadVideo</span><a href="../#termos">Termos e privacidade</a></p></footer>
-<script>
-  document.getElementById('copy').addEventListener('click', async () => {
-    const text = document.getElementById('cmd').textContent;
-    const status = document.getElementById('copy-status');
-    try { await navigator.clipboard.writeText(text); status.textContent = 'Comando copiado. Cole no Termux.'; }
-    catch (e) { status.textContent = 'Selecione o comando acima e copie manualmente.'; }
-  });
-</script>
 </body>
 </html>

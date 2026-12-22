@@ -148,3 +148,6 @@ img { max-width: 100%; height: auto; }
 .app-back { margin-top: 16px; width: 100%; }
 @media (min-width: 640px) { .app-back { width: auto; } }
 #download-status:empty { display: none; }
+
+.app-help { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 15px; font-weight: 600; }
+.app-card .button + .app-help { align-self: center; }

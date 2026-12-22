@@ -16,4 +16,5 @@ USER appuser
 ENV PYTHONUNBUFFERED=1 PORT=10000
 EXPOSE 10000
 # O Render define $PORT; o padrão 10000 é o que ele usa para serviços Docker.
-CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+# --no-access-log: o servidor não registra o IP dos visitantes nos logs.
+CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

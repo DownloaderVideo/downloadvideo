@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2377b5">
+<title>DownloadVideo para Android</title>
+<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">▶</span>DownloadVideo</a>
+    <nav class="header-nav" aria-label="Navegação"><a href="../">Voltar ao site</a></nav>
+  </div>
+</header>
+<main id="conteudo">
+  <section class="hero">
+    <p class="eyebrow">Android, sem computador</p>
+    <h1>DownloadVideo no seu celular</h1>
+    <p class="hero-copy">O app roda dentro do celular e baixa pela internet dele, com o seu próprio IP. Funciona com YouTube e Twitch.</p>
+  </section>
+  <section class="steps" aria-label="Como instalar">
+    <article class="step-card"><span class="step-num">1</span><h2>Instale o Termux</h2><p>Baixe pelo F-Droid (f-droid.org) ou pela página de versões do Termux no GitHub. Não use a versão da Play Store, que está desatualizada.</p></article>
+    <article class="step-card"><span class="step-num">2</span><h2>Cole o comando</h2><p>Abra o Termux, cole o comando abaixo e toque em Enter. Quando o Android pedir acesso aos arquivos, toque em Permitir.</p></article>
+    <article class="step-card"><span class="step-num">3</span><h2>Abra o app</h2><p>Digite <strong>downloadvideo</strong> no Termux. O app abre no navegador; adicione à tela inicial pelo menu ⋮.</p></article>
+  </section>
+  <div class="tool-panel">
+    <section class="download-panel" aria-label="Comando de instalação">
+      <p class="field-label">Comando de instalação (Termux)</p>
+      <pre class="cmd" id="cmd">pkg install -y curl &amp;&amp; curl -fsSL https://downloadervideo.github.io/downloadvideo/android/instalar.sh | bash</pre>
+      <button class="button button-primary full-button" id="copy" type="button">Copiar comando</button>
+      <p class="status" id="copy-status" aria-live="polite"></p>
+      <p class="fine-print">Os vídeos ficam em Download/DownloadVideo. Para atualizar o app depois, rode <strong>downloadvideo-atualizar</strong> no Termux. Use com vídeos seus ou autorizados.</p>
+    </section>
+  </div>
+</main>
+<footer class="site-footer"><p class="footer-legal"><span>© DownloadVideo</span><a href="../#termos">Termos e privacidade</a></p></footer>
+<script>
+  document.getElementById('copy').addEventListener('click', async () => {
+    const text = document.getElementById('cmd').textContent;
+    const status = document.getElementById('copy-status');
+    try { await navigator.clipboard.writeText(text); status.textContent = 'Comando copiado. Cole no Termux.'; }
+    catch (e) { status.textContent = 'Selecione o comando acima e copie manualmente.'; }
+  });
+</script>
+</body>
+</html>

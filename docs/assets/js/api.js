@@ -1,7 +1,18 @@
 /** Cliente HTTP da API (hospedada separadamente, ex.: Render). */
 import { CONFIG } from './config.js';
 
-const BASE = CONFIG.apiBase;
+const BASE = CONFIG.apiBase.replace(/\/+$/, '');
+
+// Tarefas desta visita: são apagadas no servidor quando o visitante fecha o site.
+const SESSION_JOBS = new Set();
+
+/** Avisa o servidor que o visitante saiu, para apagar as tarefas e os arquivos dele. */
+export function endSession() {
+  if (!SESSION_JOBS.size || !navigator.sendBeacon) return;
+  const body = new Blob([JSON.stringify({ jobs: [...SESSION_JOBS] })], { type: 'text/plain' });
+  navigator.sendBeacon(`${BASE}/api/session/end`, body);
+  SESSION_JOBS.clear();
+}
 
 async function readError(response, fallback) {
   const body = await response.json().catch(() => ({}));
@@ -49,6 +60,7 @@ function filenameFrom(response) {
 export async function requestDownload(payload, onProgress = () => {}) {
   const { job_id: jobId } = await postJson('/api/download', payload);
   if (!jobId) throw new Error('O servidor não retornou a identificação da tarefa.');
+  SESSION_JOBS.add(jobId);
 
   let status;
   let failures = 0;

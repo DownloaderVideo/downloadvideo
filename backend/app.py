@@ -13,13 +13,22 @@ Configuração por variáveis de ambiente (todas opcionais):
   MAX_FILESIZE_MB      Tamanho máximo do arquivo em MB. Padrão: 500
   MAX_WORKERS          Downloads simultâneos. Padrão: 2
   MAX_QUEUE            Tarefas na fila ou em andamento. Padrão: 6
-  RATE_LIMIT_PER_HOUR  Downloads por IP por hora. Padrão: 15
+  RATE_LIMIT_PER_HOUR  Downloads por visitante por hora. Padrão: 15
+
+Privacidade: o IP do visitante nunca é guardado. Ele é transformado num código
+irreversível (HMAC-SHA256) com uma chave aleatória que existe só na memória do
+servidor e muda a cada reinício. Esse código serve só para o limite de downloads
+e é apagado automaticamente em até 1 hora. Quando o visitante fecha o site, as
+tarefas e os arquivos dele são excluídos.
   JOB_TTL_MIN          Minutos até uma tarefa expirar. Padrão: 30
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import re
 import shutil
 import subprocess
@@ -69,6 +78,8 @@ JOB_LOCK = threading.Lock()
 JOBS: dict[str, dict] = {}
 RATE_LOCK = threading.Lock()
 RATE_HITS: dict[str, deque] = defaultdict(deque)
+# Chave secreta só na memória: nunca é gravada em disco nem enviada a ninguém.
+_VISITOR_KEY = secrets.token_bytes(32)
 
 app = FastAPI(title="DownloadVideo API", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
@@ -95,18 +106,26 @@ class DownloadRequest(LinkRequest):
 
 # ---------------------------------------------------------------- utilidades
 
-def client_ip(request: Request) -> str:
+def visitor_id(request: Request) -> str:
+    """Código irreversível do visitante. O IP é usado só aqui, em memória, e descartado."""
     # O Render repassa o IP real no X-Forwarded-For (primeiro item).
     forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "desconhecido"
+    ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "")
+    return hmac.new(_VISITOR_KEY, ip.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def check_rate_limit(ip: str) -> None:
+def prune_rate_limits() -> None:
+    """Apaga códigos de visitantes sem atividade na última hora."""
     now = time.time()
     with RATE_LOCK:
-        hits = RATE_HITS[ip]
+        for key in [k for k, hits in RATE_HITS.items() if not hits or now - hits[-1] > 3600]:
+            del RATE_HITS[key]
+
+
+def check_rate_limit(visitor: str) -> None:
+    now = time.time()
+    with RATE_LOCK:
+        hits = RATE_HITS[visitor]
         while hits and now - hits[0] > 3600:
             hits.popleft()
         if len(hits) >= RATE_LIMIT:
@@ -269,6 +288,11 @@ def ensure_youtube_aac(source: Path, destination: Path, job_id: str, duration: f
 
 
 def _download_progress(job_id: str, data: dict) -> None:
+    with JOB_LOCK:
+        cancelled = JOBS.get(job_id, {}).get("cancelled", True)
+    if cancelled:
+        # O visitante fechou o site: interrompe o download.
+        raise yt_dlp.utils.DownloadCancelled("Cancelado pelo visitante")
     status = data.get("status")
     if status == "downloading":
         total = data.get("total_bytes") or data.get("total_bytes_estimate")
@@ -387,10 +411,11 @@ def _reaper() -> None:
         now = time.time()
         with JOB_LOCK:
             expired = [(jid, job["work"]) for jid, job in JOBS.items()
-                       if now - job.get("created", now) > JOB_TTL
-                       and job.get("state") in {"ready", "failed"}]
+                       if job.get("state") in {"ready", "failed"}
+                       and (job.get("cancelled") or now - job.get("created", now) > JOB_TTL)]
         for jid, work in expired:
             cleanup_job(jid, work)
+        prune_rate_limits()
 
 
 threading.Thread(target=_reaper, daemon=True, name="downloadvideo-reaper").start()
@@ -436,14 +461,40 @@ def start_download(request: DownloadRequest, http: Request) -> dict:
         raise HTTPException(400, "Esta operação requer FFmpeg no servidor.")
     if active_jobs() >= MAX_QUEUE:
         raise HTTPException(503, "O servidor está ocupado. Tente novamente em alguns minutos.")
-    check_rate_limit(client_ip(http))
+    visitor = visitor_id(http)
+    check_rate_limit(visitor)
     job_id = uuid.uuid4().hex
     work = Path(tempfile.mkdtemp(prefix="downloadvideo-"))
     with JOB_LOCK:
         JOBS[job_id] = {"state": "queued", "percent": 0, "message": "Na fila…",
-                        "work": str(work), "created": time.time()}
+                        "work": str(work), "created": time.time(), "owner": visitor}
     EXECUTOR.submit(run_download, job_id, clean_request, work)
     return {"job_id": job_id}
+
+
+@app.post("/api/session/end")
+async def end_session(http: Request) -> dict:
+    """Chamado quando o visitante fecha o site: apaga as tarefas e os arquivos dele."""
+    visitor = visitor_id(http)
+    try:
+        raw = await http.body()
+        ids = json.loads(raw[:10_000] or b"{}").get("jobs", [])
+    except (ValueError, AttributeError):
+        ids = []
+    ids = [i for i in ids if isinstance(i, str) and re.fullmatch(r"[0-9a-f]{32}", i)][:20]
+    to_clean = []
+    with JOB_LOCK:
+        for job_id in ids:
+            job = JOBS.get(job_id)
+            if not job or not hmac.compare_digest(job.get("owner", ""), visitor):
+                continue
+            if job.get("state") in {"ready", "failed"}:
+                to_clean.append((job_id, job["work"]))
+            else:
+                job["cancelled"] = True  # o reaper apaga quando a tarefa parar
+    for job_id, work in to_clean:
+        cleanup_job(job_id, work)
+    return {"ok": True}
 
 
 @app.get("/api/download/{job_id}/status")

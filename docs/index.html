@@ -55,6 +55,43 @@
     <ul class="platform-list" id="platform-list" aria-label="Plataformas compatíveis"></ul>
   </div>
 
+  <section class="yt-banner" aria-labelledby="yt-banner-title">
+    <div class="yt-banner-text">
+      <strong id="yt-banner-title">Vídeos do YouTube: download só pelo aplicativo</strong>
+      <p>O YouTube bloqueia downloads feitos por sites. Use o app gratuito, que baixa pela sua própria internet.</p>
+    </div>
+    <div class="yt-banner-actions">
+      <a class="button button-ghost" href="android/">Download Android</a>
+      <a class="button button-ghost" href="downloads/DownloadVideo-Setup.exe" download>Download Windows</a>
+    </div>
+  </section>
+
+  <section class="app-screen" id="app-youtube" aria-labelledby="app-title" hidden tabindex="-1">
+    <p class="eyebrow">Link do YouTube</p>
+    <h2 id="app-title">Baixe vídeos do YouTube pelo aplicativo</h2>
+    <p class="app-lead">Escolha o seu aparelho. O app é gratuito, não pede cadastro nem senha.</p>
+    <div class="app-options">
+      <article class="app-card">
+        <span class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></span>
+        <h3>Android</h3>
+        <p>Android 7 ou mais novo. A instalação é feita pelo app gratuito Termux, em poucos minutos.</p>
+        <a class="button button-primary" href="android/">Download Android</a>
+      </article>
+      <article class="app-card">
+        <span class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+        <h3>Windows</h3>
+        <p>Windows 10 ou 11. Instalador com atalho na Área de Trabalho; na primeira abertura, ele baixa os componentes sozinho.</p>
+        <a class="button button-primary" href="downloads/DownloadVideo-Setup.exe" download>Download Windows</a>
+      </article>
+    </div>
+    <div class="app-why">
+      <h3>Por que precisa do aplicativo?</h3>
+      <p>O YouTube bloqueia pedidos que vêm de servidores de sites, como o nosso, e exige uma verificação de “não sou um robô” que um servidor não consegue passar. O aplicativo baixa o vídeo direto no seu aparelho, pela sua internet, do mesmo jeito que acontece quando você assiste. Por isso funciona onde o site não funciona.</p>
+      <p class="fine-print">Use com vídeos seus ou autorizados, respeitando os direitos autorais e os termos do YouTube. Instagram, Facebook e Twitch continuam funcionando direto pelo site.</p>
+    </div>
+    <button class="button button-ghost app-back" id="app-back" type="button">← Colar outro link</button>
+  </section>
+
   <section class="steps" id="como-funciona" aria-label="Como funciona">
     <article class="step-card"><span class="step-num">1</span><h2>Cole o link</h2><p>Use o endereço de um conteúdo público que você pode salvar.</p></article>
     <article class="step-card"><span class="step-num">2</span><h2>Escolha o formato</h2><p>Vídeo MP4 na resolução disponível ou apenas o áudio em MP3.</p></article>
@@ -68,7 +105,7 @@
   </article>
   <article>
     <h2>Privacidade</h2>
-    <p>O link que você cola é enviado ao servidor apenas para consultar formatos e preparar o arquivo. Não pedimos cadastro, senhas nem cookies de outras plataformas. Os arquivos ficam no servidor só até a entrega, e são apagados em no máximo 30 minutos. O endereço IP é usado temporariamente para limitar abusos.</p>
+    <p>O link que você cola é enviado ao servidor apenas para consultar formatos e preparar o arquivo. Não pedimos cadastro, senhas nem cookies de outras plataformas. Os arquivos ficam no servidor só até a entrega, e são apagados em no máximo 30 minutos. Seu endereço IP nunca é guardado: ele vira um código embaralhado e irreversível, usado só para limitar abusos e apagado automaticamente em até 1 hora. Quando você fecha o site, seus downloads e arquivos são excluídos do servidor.</p>
   </article>
 </section>
 </main>

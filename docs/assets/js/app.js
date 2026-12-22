@@ -1,4 +1,4 @@
-import { postJson, requestDownload, wakeServer } from './api.js';
+import { endSession, postJson, requestDownload, wakeServer } from './api.js';
 import { detectPlatform, PLATFORMS, platformNames } from './platforms.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,6 +26,28 @@ document.querySelector('#platform-list').replaceChildren(...Object.values(PLATFO
   return li;
 }));
 wakeServer();
+// Ao fechar ou sair do site, o servidor apaga as tarefas e os arquivos desta visita.
+window.addEventListener('pagehide', endSession);
+
+// YouTube: o download é feito pelo aplicativo (o site mostra a tela de escolha).
+const appScreen = $('#app-youtube');
+function showAppScreen() {
+  appScreen.hidden = false;
+  message(urlStatus, 'Links do YouTube são baixados pelo aplicativo. Escolha abaixo.');
+  appScreen.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  appScreen.focus({ preventScroll: true });
+}
+function hideAppScreen() {
+  appScreen.hidden = true;
+}
+$('#app-back').addEventListener('click', () => {
+  hideAppScreen();
+  urlField.value = '';
+  message(urlStatus, '');
+  urlField.focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+if (location.hash === '#app-youtube') showAppScreen();
 
 function message(node, text, isError = false) {
   node.textContent = text;
@@ -81,6 +103,11 @@ async function inspectLink() {
   downloadButton.disabled = true;
   downloadStatus.textContent = '';
   resetProgress();
+  hideAppScreen();
+  if (platform === 'youtube') {
+    showAppScreen();
+    return;
+  }
   if (!platform) {
     message(urlStatus, `Informe um link HTTPS de ${platformNames()}.`, true);
     return;

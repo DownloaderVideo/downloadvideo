@@ -164,3 +164,17 @@ cd docs
 python -m http.server 8788    # abra http://127.0.0.1:8788
 ```
 (Precisa do FFmpeg instalado no computador.)
+
+## Privacidade do IP dos visitantes
+- O IP **nunca é guardado**. Ao chegar, ele é transformado num código irreversível (HMAC-SHA256) com uma chave secreta aleatória que existe só na memória do servidor e muda a cada reinício. Não dá para recuperar o IP a partir do código.
+- Esse código serve só para o limite de downloads por hora e é **apagado automaticamente em até 1 hora** sem atividade.
+- Quando o visitante **fecha o site**, o navegador avisa o servidor (`/api/session/end`) e as tarefas e os arquivos daquela visita são excluídos. Downloads ainda em andamento são interrompidos.
+- O servidor roda com `--no-access-log`, então o IP também não vai para os logs do app. (O Render pode manter registros próprios da plataforma, fora do controle do app.)
+
+## YouTube pelo aplicativo
+O YouTube bloqueia downloads feitos por servidores, então o site encaminha os links do YouTube para os aplicativos, que baixam pela internet do próprio usuário:
+- Uma faixa abaixo do campo de link avisa que o YouTube é só pelo app, com os botões **Download Android** e **Download Windows**.
+- Ao colar um link do YouTube, o site não consulta o servidor: mostra a tela de escolha (Android ou Windows) com a explicação de por que o app é necessário.
+- **Windows:** `docs/downloads/DownloadVideo-Setup.exe` (instalador com atalhos e desinstalador).
+- **Android:** página `docs/android/` (instalação pelo Termux, com `instalar.sh` e `downloadvideo-android.tar.gz`).
+- Instagram, Facebook e Twitch continuam baixando direto pelo site.

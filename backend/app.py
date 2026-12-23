@@ -9,7 +9,8 @@ Configuração por variáveis de ambiente (todas opcionais):
   ALLOWED_ORIGINS      Origens liberadas no CORS, separadas por vírgula.
                        Ex.: https://seusite.com.br,https://www.seusite.com.br
   ENABLED_PLATFORMS    Plataformas aceitas. Padrão: youtube,facebook,instagram,twitch
-  MAX_DURATION_MIN     Duração máxima do vídeo em minutos. Padrão: 30
+  MAX_DURATION_MIN     Duração máxima baixada de uma vez (vídeo inteiro ou trecho), em minutos. Padrão: 30
+  MAX_SOURCE_HOURS     Duração máxima do vídeo original para baixar um trecho, em horas. Padrão: 24
   MAX_FILESIZE_MB      Tamanho máximo do arquivo em MB. Padrão: 500
   MAX_WORKERS          Downloads simultâneos. Padrão: 2
   MAX_QUEUE            Tarefas na fila ou em andamento. Padrão: 6
@@ -66,6 +67,7 @@ _enabled = [p.strip().lower() for p in os.environ.get("ENABLED_PLATFORMS", ",".j
 PLATFORMS = {name: hosts for name, hosts in ALL_PLATFORMS.items() if name in _enabled}
 
 MAX_DURATION = _env_int("MAX_DURATION_MIN", 30) * 60
+MAX_SOURCE = _env_int("MAX_SOURCE_HOURS", 24) * 3600
 MAX_FILESIZE = _env_int("MAX_FILESIZE_MB", 500) * 1024 * 1024
 MAX_WORKERS = _env_int("MAX_WORKERS", 2)
 MAX_QUEUE = _env_int("MAX_QUEUE", 6)
@@ -102,6 +104,9 @@ class LinkRequest(BaseModel):
 class DownloadRequest(LinkRequest):
     media_type: str = Field(pattern="^(MP4|MP3)$")
     resolution: int | None = Field(default=None, ge=144, le=4320)
+    # Trecho opcional, em segundos (obrigatório quando o vídeo passa de MAX_DURATION)
+    start: float | None = Field(default=None, ge=0, le=7 * 24 * 3600)
+    end: float | None = Field(default=None, gt=0, le=7 * 24 * 3600)
 
 
 # ---------------------------------------------------------------- utilidades
@@ -203,9 +208,36 @@ def extract(url: str) -> dict:
     if info.get("is_live"):
         raise RuntimeError("Transmissões ao vivo não são suportadas. Aguarde a gravação ficar disponível.")
     duration = info.get("duration")
-    if isinstance(duration, (int, float)) and duration > MAX_DURATION:
-        raise RuntimeError(f"Vídeos com mais de {MAX_DURATION // 60} minutos não são aceitos.")
+    if isinstance(duration, (int, float)) and duration > MAX_SOURCE:
+        raise RuntimeError(f"Vídeos com mais de {MAX_SOURCE // 3600} horas não são aceitos no site. "
+                           "Use o aplicativo para Android ou Windows.")
     return info
+
+
+def hms(seconds: float) -> str:
+    s = int(seconds)
+    return f"{s // 3600:02d}h{s % 3600 // 60:02d}m{s % 60:02d}s"
+
+
+def clip_range(request: "DownloadRequest", duration: float | None) -> tuple[float, float] | None:
+    """Valida o trecho pedido. Devolve (início, fim) ou None para o vídeo inteiro."""
+    limit_min = MAX_DURATION // 60
+    if request.start is None and request.end is None:
+        if duration and duration > MAX_DURATION:
+            raise RuntimeError(f"Este vídeo passa de {limit_min} minutos. Escolha um trecho de até "
+                               f"{limit_min} minutos ou use o aplicativo para baixar o vídeo inteiro.")
+        return None
+    start = float(request.start or 0)
+    end = float(request.end if request.end is not None else (duration or 0))
+    if duration:
+        end = min(end, duration)
+    if end <= start:
+        raise RuntimeError("O fim do trecho precisa ser depois do início.")
+    if end - start > MAX_DURATION + 1:
+        raise RuntimeError(f"O trecho pode ter no máximo {limit_min} minutos.")
+    if duration and start >= duration:
+        raise RuntimeError("O início do trecho passa do fim do vídeo.")
+    return start, end
 
 
 def update_job(job_id: str, **changes) -> None:
@@ -289,7 +321,9 @@ def ensure_youtube_aac(source: Path, destination: Path, job_id: str, duration: f
 
 def _download_progress(job_id: str, data: dict) -> None:
     with JOB_LOCK:
-        cancelled = JOBS.get(job_id, {}).get("cancelled", True)
+        job = JOBS.get(job_id)
+        # Tarefa apagada ou marcada como cancelada (visitante fechou o site)
+        cancelled = job is None or bool(job.get("cancelled"))
     if cancelled:
         # O visitante fechou o site: interrompe o download.
         raise yt_dlp.utils.DownloadCancelled("Cancelado pelo visitante")
@@ -318,6 +352,13 @@ def run_download(job_id: str, request: DownloadRequest, work: Path) -> None:
         })
         duration = info.get("duration")
         duration = float(duration) if isinstance(duration, (int, float)) and duration > 0 else None
+        section = clip_range(request, duration)
+        if section:
+            start, end = section
+            # Baixa só os pedaços do trecho (no HLS da Twitch não baixa o VOD inteiro)
+            options["download_ranges"] = yt_dlp.utils.download_range_func(None, [(start, end)])
+            options["outtmpl"] = str(work / f"%(title).120B [%(id)s] {hms(start)}-{hms(end)}.%(ext)s")
+            duration = end - start
 
         if request.media_type == "MP3":
             if not ffmpeg_path():
@@ -432,6 +473,7 @@ def root() -> dict:
 def health() -> dict:
     return {"ok": True, "ffmpeg": ffmpeg_path() is not None, "ffprobe": ffprobe_path() is not None,
             "platforms": list(PLATFORMS), "max_duration_min": MAX_DURATION // 60,
+            "max_source_hours": MAX_SOURCE // 3600,
             "max_filesize_mb": MAX_FILESIZE // 1048576}
 
 
@@ -450,6 +492,8 @@ def formats(request: LinkRequest) -> dict:
     has_audio = any(f.get("acodec") not in (None, "none") for f in available)
     return {"title": info.get("title") or "Vídeo", "heights": heights, "has_audio": has_audio,
             "ffmpeg": ffmpeg_path() is not None, "duration": info.get("duration"),
+            "max_clip_min": MAX_DURATION // 60,
+            "needs_clip": isinstance(info.get("duration"), (int, float)) and info["duration"] > MAX_DURATION,
             "thumbnail": info.get("thumbnail")}
 
 
@@ -467,7 +511,8 @@ def start_download(request: DownloadRequest, http: Request) -> dict:
     work = Path(tempfile.mkdtemp(prefix="downloadvideo-"))
     with JOB_LOCK:
         JOBS[job_id] = {"state": "queued", "percent": 0, "message": "Na fila…",
-                        "work": str(work), "created": time.time(), "owner": visitor}
+                        "work": str(work), "created": time.time(), "owner": visitor,
+                        "cancelled": False}
     EXECUTOR.submit(run_download, job_id, clean_request, work)
     return {"job_id": job_id}
 

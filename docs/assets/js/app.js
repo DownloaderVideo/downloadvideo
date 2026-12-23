@@ -1,5 +1,5 @@
-import { endSession, postJson, requestDownload, wakeServer } from './api.js';
-import { detectPlatform, PLATFORMS, platformNames } from './platforms.js';
+import { endSession, postJson, requestDownload, wakeServer } from './api.js?v=20261222b';
+import { detectPlatform, PLATFORMS, platformNames } from './platforms.js?v=20261222b';
 
 const $ = (selector) => document.querySelector(selector);
 const urlField = $('#source-url');
@@ -23,6 +23,8 @@ const clipFields = $('#clip-fields');
 const clipStart = $('#clip-start');
 const clipEnd = $('#clip-end');
 const clipHint = $('#clip-hint');
+// Se a página for de uma versão antiga (sem os campos de trecho), o resto continua funcionando
+const hasClip = Boolean(clipOn && clipNote && clipFields && clipStart && clipEnd && clipHint);
 let current = null;
 
 // Lista de plataformas e servidor acordando já ao abrir a página.
@@ -107,6 +109,10 @@ function setupClip(data) {
   const duration = Number(data.duration) || 0;
   const maxMin = Number(data.max_clip_min) || 30;
   current.maxClip = maxMin * 60;
+  if (!hasClip) {
+    if (data.needs_clip) message(urlStatus, `Este vídeo passa de ${maxMin} minutos. Atualize a página (Ctrl+F5) para escolher um trecho, ou use o app para o vídeo inteiro.`, true);
+    return;
+  }
   clipStart.value = '0:00:00';
   clipEnd.value = clock(duration ? Math.min(duration, current.maxClip) : current.maxClip);
   clipEnd.placeholder = clipEnd.value;
@@ -127,7 +133,7 @@ function setupClip(data) {
 
 /** Valida o trecho. Devolve {start, end} ou null quando inválido; undefined = vídeo inteiro. */
 function readClip() {
-  if (!current || !clipOn.checked) return undefined;
+  if (!hasClip || !current || !clipOn.checked) return undefined;
   const duration = Number(current.duration) || Infinity;
   const start = parseTime(clipStart.value);
   const end = parseTime(clipEnd.value);
@@ -149,6 +155,7 @@ function readClip() {
 }
 
 function syncClip() {
+  if (!hasClip) { syncType(); return; }
   clipFields.hidden = !clipOn.checked;
   clipHint.hidden = !clipOn.checked;
   readClip();
@@ -218,7 +225,7 @@ async function inspectLink() {
     qualitySelect.disabled = !qualitySelect.options.length;
     options.hidden = false;
     setupClip(data);
-    message(urlStatus, 'Opções carregadas. Escolha o formato e a qualidade.');
+    if (hasClip || !data.needs_clip) message(urlStatus, 'Opções carregadas. Escolha o formato e a qualidade.');
     if (!data.ffmpeg) message(downloadStatus, 'O servidor não está com o FFmpeg disponível; a conversão pode falhar.', true);
   } catch (error) {
     current = null;
@@ -241,9 +248,11 @@ urlField.addEventListener('input', () => {
   message(urlStatus, 'Link alterado. Clique em Verificar link.');
 });
 typeSelect.addEventListener('change', syncType);
-clipOn.addEventListener('change', syncClip);
-clipStart.addEventListener('input', syncType);
-clipEnd.addEventListener('input', syncType);
+if (hasClip) {
+  clipOn.addEventListener('change', syncClip);
+  clipStart.addEventListener('input', syncType);
+  clipEnd.addEventListener('input', syncType);
+}
 qualitySelect.addEventListener('change', syncType);
 
 downloadButton.addEventListener('click', async () => {

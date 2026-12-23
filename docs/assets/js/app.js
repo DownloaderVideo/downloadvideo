@@ -1,5 +1,5 @@
-import { endSession, postJson, requestDownload, wakeServer } from './api.js?v=20261222c';
-import { detectPlatform, PLATFORMS, platformNames } from './platforms.js?v=20261222c';
+import { endSession, postJson, requestDownload, wakeServer } from './api.js?v=20261223a';
+import { detectPlatform, PLATFORMS, platformNames } from './platforms.js?v=20261223a';
 
 const $ = (selector) => document.querySelector(selector);
 

@@ -66,17 +66,22 @@ export async function requestDownload(payload, onProgress = () => {}) {
   let failures = 0;
   do {
     const response = await call(`/api/download/${encodeURIComponent(jobId)}/status`, { cache: 'no-store' }).catch((e) => {
-      if (++failures > 5) throw e;
+      // Servidor gratuito ocupado convertendo: tolera ~1 minuto sem resposta antes de desistir
+      if (++failures > 30) throw e;
       return null;
     });
     if (response) {
+      if (response.status === 404) {
+        throw new Error('O servidor reiniciou no meio do processo (falta de memória no plano gratuito). '
+          + 'Tente de novo escolhendo uma qualidade menor.');
+      }
       if (!response.ok) throw await readError(response, 'Não foi possível consultar o progresso.');
       failures = 0;
       status = await response.json();
       onProgress(status.percent ?? 0, status.message || 'Preparando…', status.state);
       if (status.state === 'failed') throw new Error(status.message || 'Falha ao preparar o arquivo.');
     }
-    if (status?.state !== 'ready') await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    if (status?.state !== 'ready') await new Promise((resolve) => window.setTimeout(resolve, failures ? 2000 : 1000));
   } while (status?.state !== 'ready');
 
   const response = await call(`/api/download/${encodeURIComponent(jobId)}/file`);

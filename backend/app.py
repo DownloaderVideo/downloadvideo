@@ -36,6 +36,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import copy
 import uuid
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -179,6 +180,9 @@ def ydl_options() -> dict:
         "fragment_retries": 2,
         "max_filesize": MAX_FILESIZE,
         "cachedir": False,
+        # Mais rápido: baixa vários pedaços ao mesmo tempo e em blocos grandes
+        "concurrent_fragment_downloads": 4,
+        "http_chunk_size": 10 * 1024 * 1024,
     }
     ffmpeg = ffmpeg_path()
     if ffmpeg:
@@ -198,7 +202,26 @@ def friendly_error(exc: Exception) -> str:
     return "Não foi possível ler este conteúdo. Confirme se é público e tente novamente."
 
 
-def extract(url: str) -> dict:
+# Guarda por alguns minutos o resultado de "Verificar link" para o download não ler o link de novo
+INFO_CACHE: dict[str, tuple[float, dict]] = {}
+INFO_CACHE_LOCK = threading.Lock()
+INFO_CACHE_TTL = 8 * 60
+
+
+def cached_info(url: str) -> dict | None:
+    now = time.time()
+    with INFO_CACHE_LOCK:
+        for key in [k for k, (t, _) in INFO_CACHE.items() if now - t > INFO_CACHE_TTL]:
+            INFO_CACHE.pop(key, None)
+        hit = INFO_CACHE.get(url)
+    return copy.deepcopy(hit[1]) if hit else None
+
+
+def extract(url: str, use_cache: bool = False) -> dict:
+    if use_cache:
+        hit = cached_info(url)
+        if hit is not None:
+            return hit
     try:
         with yt_dlp.YoutubeDL({**ydl_options(), "skip_download": True}) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -211,6 +234,10 @@ def extract(url: str) -> dict:
     if isinstance(duration, (int, float)) and duration > MAX_SOURCE:
         raise RuntimeError(f"Vídeos com mais de {MAX_SOURCE // 3600} horas não são aceitos no site. "
                            "Use o aplicativo para Android ou Windows.")
+    with INFO_CACHE_LOCK:
+        if len(INFO_CACHE) > 100:
+            INFO_CACHE.pop(next(iter(INFO_CACHE)), None)
+        INFO_CACHE[url] = (time.time(), copy.deepcopy(info))
     return info
 
 
@@ -270,8 +297,11 @@ def recode_facebook(source: Path, destination: Path, job_id: str, duration: floa
         raise RuntimeError("A conversão do Facebook requer FFmpeg no servidor.")
     command = [
         ffmpeg, "-hide_banner", "-nostats", "-y", "-i", str(source),
-        "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast",
-        "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+        "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "ultrafast",
+        "-crf", "23", "-pix_fmt", "yuv420p", "-threads", "2",
+        # Limita a 1080 no lado menor: evita estourar a memória do servidor gratuito
+        "-vf", "scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)'",
+        "-c:a", "aac", "-b:a", "160k",
         "-movflags", "+faststart", "-progress", "pipe:1", str(destination),
     ]
     update_job(job_id, state="processing", percent=88, message="Convertendo para H.264/AAC…")
@@ -341,7 +371,7 @@ def _download_progress(job_id: str, data: dict) -> None:
 
 def run_download(job_id: str, request: DownloadRequest, work: Path) -> None:
     try:
-        info = extract(request.url)
+        info = extract(request.url, use_cache=True)
         available = info.get("formats") or []
         options = ydl_options()
         options.update({
@@ -380,15 +410,32 @@ def run_download(job_id: str, request: DownloadRequest, work: Path) -> None:
             }
             if request.resolution not in offered:
                 raise RuntimeError("A resolução não está disponível. Verifique os formatos novamente.")
-            options["format"] = (
-                f"bestvideo[height<={request.resolution}]+bestaudio/"
-                f"best[height<={request.resolution}]"
-            )
+            h = request.resolution
+            if request.platform == "facebook":
+                # Prefere faixas que já vêm em H.264 + AAC: evita recodificar (pesado no servidor gratuito)
+                options["format"] = (
+                    f"bestvideo[height<={h}][vcodec^=avc1]+bestaudio[acodec^=mp4a]/"
+                    f"bestvideo[height<={h}][vcodec^=avc1]+bestaudio/"
+                    f"best[height<={h}][vcodec^=avc1]/"
+                    f"bestvideo[height<={h}]+bestaudio/best[height<={h}]"
+                )
+            else:
+                options["format"] = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]"
             options["merge_output_format"] = "mp4"
 
         update_job(job_id, state="downloading", percent=0, message="Baixando vídeo e áudio…")
         with yt_dlp.YoutubeDL(options) as ydl:
-            result = ydl.download([request.url])
+            try:
+                # Reaproveita a leitura do link feita em "Verificar link" (evita repetir a parte lenta)
+                ydl.process_ie_result(info, download=True)
+                result = 0
+            except yt_dlp.utils.DownloadCancelled:
+                raise
+            except Exception:
+                # Endereços do vídeo expiraram: lê o link de novo e baixa
+                shutil.rmtree(work, ignore_errors=True)
+                work.mkdir(parents=True, exist_ok=True)
+                result = ydl.download([request.url])
         if result:
             raise RuntimeError("O download não foi concluído.")
 
@@ -420,8 +467,17 @@ def run_download(job_id: str, request: DownloadRequest, work: Path) -> None:
             if request.platform == "facebook":
                 if not audio_streams:
                     raise RuntimeError("O Facebook não forneceu uma faixa de áudio para converter.")
-                converted = work / f"{result_path.stem}_H264_AAC.mp4"
-                recode_facebook(result_path, converted, job_id, duration)
+                vcodec = video_streams[0].get("codec_name")
+                acodec = audio_streams[0].get("codec_name")
+                if vcodec == "h264" and acodec == "aac":
+                    converted = None  # já compatível: entrega como veio, sem recodificar
+                elif vcodec == "h264":
+                    converted = work / f"{result_path.stem}_aac.mp4"
+                    ensure_youtube_aac(result_path, converted, job_id, duration)  # só o áudio
+                else:
+                    converted = work / f"{result_path.stem}_H264_AAC.mp4"
+                    recode_facebook(result_path, converted, job_id, duration)
+            if request.platform == "facebook" and converted is not None:
                 conv = probe_streams(converted)
                 vcodecs = [s.get("codec_name") for s in conv if s.get("codec_type") == "video"]
                 acodecs = [s.get("codec_name") for s in conv if s.get("codec_type") == "audio"]

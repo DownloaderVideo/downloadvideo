@@ -1,7 +1,18 @@
-import { endSession, postJson, requestDownload, wakeServer } from './api.js?v=20261222b';
-import { detectPlatform, PLATFORMS, platformNames } from './platforms.js?v=20261222b';
+import { endSession, postJson, requestDownload, wakeServer } from './api.js?v=20261222c';
+import { detectPlatform, PLATFORMS, platformNames } from './platforms.js?v=20261222c';
 
 const $ = (selector) => document.querySelector(selector);
+
+// Garante os campos de trecho mesmo se o index.html publicado for de uma versão antiga.
+if (!document.querySelector('#clip-box') && document.querySelector('#start-download')) {
+  document.querySelector('#start-download').insertAdjacentHTML('beforebegin', `<fieldset class="clip-box" id="clip-box"><legend class="sr-only">Trecho do vídeo</legend><label class="clip-toggle"><input type="checkbox" id="clip-on"> <span>Baixar só um trecho</span></label><p class="clip-note" id="clip-note" hidden></p><div class="clip-fields" id="clip-fields" hidden><div><label class="field-label" for="clip-start">Início</label><input id="clip-start" type="text" inputmode="numeric" autocomplete="off" placeholder="0:00:00" value="0:00:00"></div><div><label class="field-label" for="clip-end">Fim</label><input id="clip-end" type="text" inputmode="numeric" autocomplete="off" placeholder="0:30:00"></div></div><p class="clip-hint" id="clip-hint" hidden></p></fieldset>`);
+  if (!document.querySelector('#clip-style')) {
+    const style = document.createElement('style');
+    style.id = 'clip-style';
+    style.textContent = `/* ---------- trecho ---------- */ .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } .clip-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 16px 0; min-width: 0; } .clip-toggle { display: flex; align-items: center; gap: 10px; min-height: 32px; font-weight: 700; font-size: 15px; cursor: pointer; } .clip-toggle input { width: 20px; height: 20px; accent-color: var(--blue); margin: 0; } .clip-toggle input:disabled + span { cursor: default; } .clip-note { font-size: 14px; color: #7a5a00; background: #fff8e6; border: 1px solid #f3e1a8; border-radius: 10px; padding: 10px 12px; margin: 10px 0 0; } .clip-note a { font-weight: 700; } .clip-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; } .clip-fields input { width: 100%; min-width: 0; height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; } .clip-fields input:focus { border-color: var(--cyan); outline: 3px solid rgba(19, 161, 200, .2); outline-offset: 0; } .clip-fields input[aria-invalid="true"] { border-color: var(--danger); } .clip-hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; } .clip-hint.status-error { color: var(--danger); } .clip-fields[hidden], .clip-hint[hidden], .clip-note[hidden] { display: none; } `;
+    document.head.append(style);
+  }
+}
 const urlField = $('#source-url');
 const urlStatus = $('#url-status');
 const downloadStatus = $('#download-status');
